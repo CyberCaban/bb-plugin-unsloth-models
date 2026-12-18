@@ -48,11 +48,11 @@ function Connection({ hostId }: { hostId: string }) {
   }
   return <section className="grid gap-4 rounded-lg border border-border bg-card p-4">
     <div className="flex items-center justify-between gap-3">
-      <h2 className="font-medium">Local models in Pi</h2>
+      <h2 className="font-medium">Local models in Pi and BB Harness</h2>
       <Button variant="outline" size="sm" disabled={busy} onClick={() => void refresh()}>Refresh</Button>
     </div>
     <p className="text-sm text-muted-foreground">
-      Start a model on your local server, then select it under Pi → llama.cpp (BB).
+      Start a model on your local server, then select it under Pi → llama.cpp (BB) or BB Harness Local.
     </p>
     <form className="grid gap-3" onSubmit={submit}>
       <label className="grid gap-2 text-sm">Server
@@ -62,6 +62,7 @@ function Connection({ hostId }: { hostId: string }) {
           setPort(state?.backend === next && state.port !== null ? String(state.port) : "");
         }}>
           <option value="llama.cpp">llama.cpp</option>
+          <option value="basalt">Basalt</option>
           <option value="strata">Strata</option>
         </select>
       </label>
@@ -72,7 +73,7 @@ function Connection({ hostId }: { hostId: string }) {
       {parsed && !parsed.local && <p className="text-sm text-muted-foreground">Use a trusted server. Local API keys are not sent to this URL.</p>}
       <label className="grid gap-2 text-sm">Server port
         <Input type="number" min={1} max={65535} value={parsed?.port ?? port}
-          placeholder={!parsed?.local ? "HTTP: 80 / HTTPS: 443" : backend === "strata" ? "Default: 8080" : "Auto on Windows"}
+          placeholder={!parsed?.local ? "HTTP: 80 / HTTPS: 443" : backend === "basalt" ? "Default: 18762" : backend === "strata" ? "Default: 8080" : "Auto on Windows"}
           onChange={(event) => setPort(event.target.value)} disabled={busy || !!parsed?.port} />
       </label>
       <div className="flex gap-2">

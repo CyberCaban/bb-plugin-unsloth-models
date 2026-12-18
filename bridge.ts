@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
-import { contextLength, llamaModel } from "./contract";
+import { contextLength, effortLevel, llamaModel } from "./contract";
 import { getLlamaCapabilities, listLlama, llamaFetch, upstreamName, type Upstream } from "./llama";
 import { piModel } from "./pi";
 
@@ -13,17 +13,21 @@ export function createBridge(upstream: (signal: AbortSignal) => Promise<Upstream
   const controllers = new Set<AbortController>();
   async function catalog(source: Upstream, signal: AbortSignal) {
     const listed = await listLlama(source, signal);
-    return Promise.all(listed.map(async ({ id, meta, context_length, max_context_length, max_model_len, limit }) => {
-      const caps = await getLlamaCapabilities(source, id, signal);
+    return Promise.all(listed.map(async ({ id, owned_by, reasoning, meta, context_length, max_context_length, max_model_len, limit }) => {
+      const basalt = source.backend === "basalt" || owned_by === "basalt";
+      const caps = basalt ? {
+        context: null, thinkingToggle: false,
+        efforts: effortLevel.options.filter(level => reasoning?.supported_efforts.includes(level)),
+      } : await getLlamaCapabilities(source, id, signal);
       const strata = source.backend === "strata";
-      const advertisedContext = strata
+      const advertisedContext = basalt || strata
         ? [context_length, max_context_length, max_model_len, meta?.n_ctx]
           .find((value) => contextLength.safeParse(value).success)
         : undefined;
       const context = contextLength.safeParse(advertisedContext ?? caps.context ?? meta?.n_ctx).data;
       if (!context) throw new Error(upstreamName(source) + " did not report the context window for " + id + ".");
-      const outputLimit = strata ? limit?.output ?? meta?.llamaswap?.max_output_tokens : undefined;
-      return piModel({ model: id, context, outputLimit, thinkingToggle: caps.thinkingToggle, efforts: caps.efforts });
+      const outputLimit = basalt || strata ? limit?.output ?? meta?.llamaswap?.max_output_tokens : undefined;
+      return piModel({ model: id, basalt, defaultEffort: basalt ? reasoning?.default_effort : undefined, context, outputLimit, thinkingToggle: caps.thinkingToggle, efforts: caps.efforts });
     }));
   }
   const server = createServer(async (req, res) => {
@@ -53,7 +57,14 @@ export function createBridge(upstream: (signal: AbortSignal) => Promise<Upstream
       const body = await readBody(req);
       const model = llamaModel.parse(body.model);
       const listed = await listLlama(source, signal);
-      if (!listed.some(({ id }) => id === model)) throw new Error("This model is no longer available. Open the Pi model picker and select a loaded model.");
+      const entry = listed.find(({ id }) => id === model);
+      if (!entry) throw new Error("This model is no longer available. Open the Pi model picker and select a loaded model.");
+      if (source.backend === "basalt" || entry.owned_by === "basalt") {
+        const supported = entry.reasoning?.supported_efforts;
+        if (supported?.length && body.reasoning_effort == null && supported.includes("none")) {
+          body.reasoning_effort = "none";
+        }
+      }
       const response = await llamaFetch(source, "/v1/chat/completions", signal, body);
       res.writeHead(response.status, { "content-type": response.headers.get("content-type") ?? "application/json" });
       if (response.body) await pipeline(Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>), res, { signal });

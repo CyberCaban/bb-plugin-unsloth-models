@@ -1,9 +1,12 @@
 ---
 name: unsloth-models
-description: Add models from a running local llama.cpp or Strata server to Pi in BB.
+description: Use llama.cpp, Basalt or Strata in Pi and BB Harness Local.
 ---
 
 Open **llama.cpp for Pi** in BB and select the machine running Pi.
+
+- Select Basalt for local port 18762 or enter the server port. Loaded models advertise context and reasoning via /v1/models.
+- The optional **BB Harness Local** companion uses the same bridge on the bb server machine. Check its catalog with `bb provider models llama-harness`. See README.md for version-specific setup.
 
 - Start a model in llama-server and click **Enable in Pi**. Start a new Pi session and select a model under **llama.cpp (BB)**, provider ID `bb-llama-cpp`.
 - **Server URL** defaults to http://127.0.0.1. Use a trusted HTTP(S) base URL without /v1. An inline port overrides **Server port**. Remote URLs default to 80 or 443 and receive no local credentials.

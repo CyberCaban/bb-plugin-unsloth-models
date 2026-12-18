@@ -9,7 +9,7 @@ export const PI_LOCAL_PROVIDER = "bb-llama-cpp";
 const marker = "// Managed by BB llama.cpp integration, version 1.";
 
 export function piModel(input: {
-  model: string; context: number; outputLimit?: number; thinkingToggle: boolean; efforts: EffortLevel[];
+  basalt?: boolean; defaultEffort?: string; model: string; context: number; outputLimit?: number; thinkingToggle: boolean; efforts: EffortLevel[];
 }) {
   const { model, context, outputLimit, thinkingToggle, efforts } = input;
   const thinkingLevelMap = Object.fromEntries(
@@ -20,7 +20,8 @@ export function piModel(input: {
     ]),
   );
   return {
-    id: model, name: model, provider: PI_LOCAL_PROVIDER,
+    id: model, name: input.basalt ? model + " (Basalt)" : model,
+    ...(input.defaultEffort && efforts.includes(input.defaultEffort as EffortLevel) ? { defaultEffort: input.defaultEffort } : {}), provider: PI_LOCAL_PROVIDER,
     api: "openai-completions", baseUrl: "http://127.0.0.1:1/v1",
     contextWindow: context,
     maxTokens: Math.min(context - 1, outputLimit ?? Math.min(16384, Math.floor(context / 4))),

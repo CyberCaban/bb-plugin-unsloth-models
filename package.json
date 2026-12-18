@@ -20,7 +20,7 @@
   },
   "bb": {
     "name": "llama.cpp for Pi",
-    "description": "Use models from a local or remote llama.cpp or Strata server in Pi, with automatic model and context discovery.",
+    "description": "Use models from a local or remote llama.cpp, Basalt or Strata server in Pi and BB Harness Local, with automatic model and context discovery.",
     "branding": {
       "icon": "Cpu"
     },

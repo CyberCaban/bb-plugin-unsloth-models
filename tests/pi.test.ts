@@ -6,7 +6,52 @@ import { pathToFileURL } from "node:url";
 import { compactionFor, configureCompaction, installExtension, piModel, readSettings } from "../pi";
 import { createBridge } from "../bridge";
 import { extensionSource } from "../extension";
-import { resolveStrata } from "../llama";
+import { resolveBasalt, resolveLlama, resolveStrata } from "../llama";
+
+test("Basalt discovery preserves the loaded ID, context, reasoning and off mode", async () => {
+  expect(resolveBasalt(null).port).toBe(18762);
+  expect(resolveBasalt(null, "https://example.org").port).toBe(443);
+  const model = {
+    id: "Qwen4-35B-A3B", owned_by: "basalt", status: { value: "loaded" },
+    context_length: 131072, meta: { n_ctx: 4096 },
+    reasoning: { supported_efforts: ["max", "high", "low", "none"], default_effort: "high" },
+  };
+  const requests: unknown[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1", port: 0,
+    async fetch(request) {
+      if (new URL(request.url).pathname === "/v1/models") return Response.json({
+        data: [model, { ...model, id: "other", status: { value: "unloaded" } }],
+      });
+      requests.push(await request.json());
+      return Response.json({});
+    },
+  });
+  const bridge = createBridge(async () => resolveBasalt(server.port!));
+  const legacy = createBridge(signal => resolveLlama(server.port!, signal));
+  try {
+    const models = await bridge.models(AbortSignal.timeout(5000));
+    expect(models).toMatchObject([{
+      id: model.id, name: model.id + " (Basalt)", contextWindow: 131072, defaultEffort: "high",
+      thinkingLevelMap: { off: "none", low: "low", medium: null, high: "high", xhigh: null, max: "max" },
+    }]);
+    expect(await legacy.models(AbortSignal.timeout(5000))).toEqual(models);
+    const connection = await bridge.listen();
+    for (const effort of [undefined, "max"]) {
+      const response = await fetch(connection.url + "/v1/chat/completions", {
+        method: "POST", headers: { authorization: "Bearer " + connection.token },
+        body: JSON.stringify({ model: model.id, reasoning_effort: effort }),
+      });
+      expect(response.status).toBe(200);
+      await response.text();
+    }
+    expect(requests).toEqual(["none", "max"].map(reasoning_effort => ({ model: model.id, reasoning_effort })));
+  } finally {
+    bridge.close();
+    legacy.close();
+    server.stop(true);
+  }
+});
 
 test("installing llama.cpp preserves models.json exactly and refuses a provider collision", async () => {
   const root = await mkdtemp(join(tmpdir(), "bb-pi-"));

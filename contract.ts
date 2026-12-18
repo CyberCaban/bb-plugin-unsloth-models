@@ -8,7 +8,7 @@ export const connectionSettings = z.object({
   enabled: z.boolean(),
   url: z.string().trim().refine(value => !!parseEndpoint(value), "Invalid server URL").default(defaultUrl),
   port: llamaPort,
-  backend: z.enum(["llama.cpp", "strata"]).default("llama.cpp"),
+  backend: z.enum(["llama.cpp", "strata", "basalt"]).default("llama.cpp"),
 });
 export type ServerBackend = z.infer<typeof connectionSettings>["backend"];
 export const llamaModel = z.string().max(250).regex(/^[a-zA-Z0-9][a-zA-Z0-9_.\/@:+-]*$/);
@@ -24,6 +24,7 @@ export const hostContract = defineRpcContract({
   setup: { input: connectionSettings.strict(), output: state },
 });
 export const rpcContract = defineRpcContract({
+  ensureLocal: { input: z.null(), output: z.boolean() },
   hosts: { input: z.null(), output: z.array(z.object({ id: hostIdSchema, name: z.string(), connected: z.boolean() })) },
   state: { input: z.object({ hostId: hostIdSchema }), output: state },
   setup: { input: connectionSettings.extend({ hostId: hostIdSchema }), output: state },

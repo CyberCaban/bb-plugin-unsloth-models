@@ -24,6 +24,12 @@ const processEntries = z.array(z.object({ port: llamaPort.unwrap(), file: z.stri
 const modelList = z.object({
   data: z.array(z.object({
     id: z.string(),
+    owned_by: z.string().optional().catch(undefined),
+    status: z.object({ value: z.string() }).optional().catch(undefined),
+    reasoning: z.object({
+      supported_efforts: z.array(z.string()),
+      default_effort: z.string().optional(),
+    }).optional().catch(undefined),
     context_length: z.number().optional().catch(undefined),
     max_context_length: z.number().optional().catch(undefined),
     max_model_len: z.number().optional().catch(undefined),
@@ -93,10 +99,14 @@ export function resolveStrata(port: number | null, url = defaultUrl) {
   };
 }
 
-export type Upstream = Awaited<ReturnType<typeof resolveLlama>> | ReturnType<typeof resolveStrata>;
+export function resolveBasalt(port: number | null, url = defaultUrl) {
+  return { backend: "basalt" as const, ...endpoint(url, port, 18762), keyFile: null };
+}
+
+export type Upstream = ReturnType<typeof resolveBasalt> | Awaited<ReturnType<typeof resolveLlama>> | ReturnType<typeof resolveStrata>;
 
 export function upstreamName(source: Upstream) {
-  return source.backend === "strata" ? "Strata" : "llama-server";
+  return source.backend === "basalt" ? "Basalt" : source.backend === "strata" ? "Strata" : "llama-server";
 }
 
 async function readKey(file: string) {
@@ -150,7 +160,8 @@ async function api(upstream: Upstream, path: string, signal: AbortSignal): Promi
 
 export async function listLlama(upstream: Upstream, signal: AbortSignal) {
   const { data } = modelList.parse(await api(upstream, "/v1/models", signal));
-  return data.filter(({ id }) => llamaModel.safeParse(id).success);
+  return data.filter(({ id, owned_by, status }) => llamaModel.safeParse(id).success
+    && (!(upstream.backend === "basalt" || owned_by === "basalt") || !status || status.value === "loaded"));
 }
 
 export async function getLlamaCapabilities(upstream: Upstream, model: string, signal: AbortSignal) {

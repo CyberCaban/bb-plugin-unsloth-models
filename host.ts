@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { hostContract } from "./contract";
 import { createBridge } from "./bridge";
-import { resolveLlama, resolveStrata } from "./llama";
+import { resolveBasalt, resolveLlama, resolveStrata } from "./llama";
 import { configureCompaction, installExtension, readSettings, writeJson } from "./pi";
 
 function agentDirectory() {
@@ -33,6 +33,7 @@ export default experimental_defineHostEntry({
         const path = directory();
         const bridge = createBridge(async (signal) => {
           const { backend, port, url } = await readSettings(path);
+          if (backend === "basalt") return resolveBasalt(port, url);
           return backend === "strata" ? resolveStrata(port, url) : resolveLlama(port, signal, url);
         });
         const lease = context.experimental_retainWorker();
@@ -58,7 +59,9 @@ export default experimental_defineHostEntry({
         // cannot starve the answer. Settings are the user's file: a write failure
         // must not break model discovery, so it is ignored here.
         await configureCompaction(agentDirectory(), models).catch(() => undefined);
-        const error = settings.backend === "strata" && models.length === 0
+        const error = models.length === 0 && settings.backend === "basalt"
+          ? "Start a model in Basalt, then refresh the connection."
+          : settings.backend === "strata" && models.length === 0
           ? "Start a model in Strata, then refresh the connection."
           : null;
         return { ...settings, models: models.map(({ id }) => id), error };

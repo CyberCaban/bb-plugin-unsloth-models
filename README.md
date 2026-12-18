@@ -1,6 +1,32 @@
 # llama.cpp for Pi
 
-Use llama.cpp or Strata models in Pi from a local or remote server. [Setup and requirements](PLUGIN_OVERVIEW.md)
+Use llama.cpp, Basalt or Strata models in Pi from a local or remote server. [Setup and requirements](PLUGIN_OVERVIEW.md)
+
+## Basalt и BB Harness Local
+
+Выберите Basalt в настройках плагина. Локальный порт по умолчанию — 18762.
+При уже заданном порте плагин распознаёт Basalt по полю `owned_by` в ответе `/v1/models`.
+Контекст и уровни рассуждения берутся из ответа сервера. Pi сам выбирает начальный уровень.
+
+Для штатного пикера **bb harness** в проверенной сборке BB 0.52.0 на Windows выполните
+`node harness.mjs --builtin`, затем `bb plugin reload bb--harness`.
+Скрипт проверяет SHA-256 исходного файла и сохраняет рядом с ним `server.js.before-basalt`.
+Для отката выполните `node harness.mjs --restore` и повторите перезагрузку.
+Обновление bb может заменить изменённый файл. Скрипт откажется менять неизвестную сборку.
+
+Также можно собрать отдельный провайдер из установленного BB Harness.
+Выполните из каталога исходников после установки основного плагина.
+
+```sh
+node harness.mjs
+bb plugin install ./.harness-local
+bb provider models llama-harness
+```
+
+Выберите **BB Harness Local**. Сервер bb и мост Pi должны работать под одной учётной записью на одной машине.
+Если подключено несколько машин, сначала откройте настройки основного плагина на машине сервера, чтобы запустить мост.
+При установке только отдельного провайдера штатный BB Harness сохраняет свой каталог. Скрипт зависит от внутреннего устройства сборки bb.
+После обновления bb пересоберите локальный провайдер. При изменении структуры сборки может потребоваться обновление скрипта.
 
 ```sh
 bb plugin install https://github.com/CyberCaban/bb-plugin-unsloth-models
